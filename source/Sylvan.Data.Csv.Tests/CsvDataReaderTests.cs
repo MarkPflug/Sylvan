@@ -596,6 +596,24 @@ public class CsvDataReaderTests
 		}
 	}
 
+	[Theory]
+	[InlineData(null)]
+	[InlineData(',')]
+	public void CrLfAfterQuotedCarriageReturn(char? delimiter)
+	{
+		// Put the record's CR at the end of a 32-character block after the quoted field.
+		var value = new string('o', 31);
+		using var tr = new StringReader($"\"\r\",{value}\r\nlast,row\r\n");
+		using var csv = CsvDataReader.Create(tr, new CsvDataReaderOptions { HasHeaders = false, Delimiter = delimiter });
+		Assert.True(csv.Read());
+		Assert.Equal("\r", csv.GetString(0));
+		Assert.Equal(value, csv.GetString(1));
+		Assert.True(csv.Read());
+		Assert.Equal("last", csv.GetString(0));
+		Assert.Equal("row", csv.GetString(1));
+		Assert.False(csv.Read());
+	}
+
 	[Fact]
 	public void LineEndings()
 	{
