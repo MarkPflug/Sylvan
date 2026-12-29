@@ -15,6 +15,110 @@ namespace Sylvan.Data.Csv;
 public class CsvDataReaderTests
 {
 	[Theory]
+	[InlineData("\r\n")]
+	[InlineData("\n")]
+	[InlineData("\r")]
+	public void RecordLineNumber(string nl)
+	{
+		var data = string.Join(nl, "# source", "Id,Text", "1,\"a", "b\"", "# comment", "bad,c");
+		using var csv = CsvDataReader.Create(new StringReader(data));
+		Assert.Equal(0, csv.LineNumber);
+		Assert.True(csv.Read());
+		Assert.Equal(1, csv.RowNumber);
+		Assert.Equal(3, csv.LineNumber);
+		Assert.True(csv.Read());
+		Assert.Equal(2, csv.RowNumber);
+		Assert.Equal(6, csv.LineNumber);
+		Assert.False(csv.Read());
+		Assert.Equal(-1, csv.LineNumber);
+	}
+
+	[Fact]
+	public void RecordLineNumberDuringInitialization()
+	{
+		var lines = new List<int>();
+		Action<CsvDataReader, string> capture = (reader, _) => lines.Add(reader.LineNumber);
+		var options = new CsvDataReaderOptions { CommentHandler = capture };
+		using var csv = CsvDataReader.Create(new StringReader("#pre\nH\n#post\n1"), options);
+		Assert.Equal(new[] { 0, 0 }, lines);
+		Assert.True(csv.Read());
+		Assert.Equal(4, csv.LineNumber);
+	}
+
+	[Fact]
+	public async Task RecordLineNumberAcrossBufferRefills()
+	{
+		// Split CRLF at the buffer boundary, then re-read the field as the buffer grows.
+		var data = "\"" + new string('a', 126) + "\r\n" + new string('b', 300) + "\nend\",\"c\rd\"\n2,e";
+		var options = new CsvDataReaderOptions { HasHeaders = false, Delimiter = ',', BufferSize = 128, MaxBufferSize = 1024 };
+		using var csv = await CsvDataReader.CreateAsync(new StringReader(data), options);
+		Assert.Equal(0, csv.LineNumber);
+		Assert.True(await csv.ReadAsync());
+		Assert.Equal(1, csv.LineNumber);
+		Assert.True(await csv.ReadAsync());
+		Assert.Equal(5, csv.LineNumber);
+	}
+
+	[Fact]
+	public void RecordLineNumberWithEscapedNewlines()
+	{
+		var options = new CsvDataReaderOptions { HasHeaders = false, CsvStyle = CsvStyle.Escaped, Escape = '\\' };
+		using var csv = CsvDataReader.Create(new StringReader("a,b\\\r\nc\\\nd\nx,y"), options);
+		Assert.True(csv.Read());
+		Assert.Equal(1, csv.LineNumber);
+		Assert.True(csv.Read());
+		Assert.Equal(4, csv.LineNumber);
+	}
+
+	[Fact]
+	public async Task RecordLineNumberAcrossResults()
+	{
+		var data = "A,B\r\n1,2\r\n\r\n\r\n\"C\r\nD\",E,F\r\n3,4,5";
+		var options = new CsvDataReaderOptions { ResultSetMode = ResultSetMode.MultiResult };
+		using var csv = await CsvDataReader.CreateAsync(new StringReader(data), options);
+		Assert.True(await csv.ReadAsync());
+		Assert.Equal(2, csv.LineNumber);
+		Assert.True(await csv.NextResultAsync());
+		Assert.Equal(0, csv.LineNumber);
+		Assert.True(await csv.ReadAsync());
+		Assert.Equal(1, csv.RowNumber);
+		Assert.Equal(7, csv.LineNumber);
+	}
+
+	[Fact]
+	public void RecordLineNumberWithSplitSeparator()
+	{
+		var data = string.Concat(Enumerable.Repeat("\r\n", 65)) + "x\r\ny";
+		var options = new CsvDataReaderOptions { ResultSetMode = ResultSetMode.MultiResult, HasHeaders = false, BufferSize = 129 };
+		using var csv = CsvDataReader.Create(new StringReader(data), options);
+		while (csv.Read() && csv.GetString(0) != "x") { }
+		Assert.Equal(66, csv.LineNumber);
+	}
+
+	[Fact]
+	public async Task RecordLineNumberWithSplitSeparatorAsync()
+	{
+		var data = string.Concat(Enumerable.Repeat("\r\n", 65)) + "x\r\ny";
+		var options = new CsvDataReaderOptions { ResultSetMode = ResultSetMode.MultiResult, HasHeaders = false, BufferSize = 129 };
+		using var csv = await CsvDataReader.CreateAsync(new StringReader(data), options);
+		while (await csv.ReadAsync() && csv.GetString(0) != "x") { }
+		Assert.Equal(66, csv.LineNumber);
+		Assert.True(await csv.ReadAsync());
+		Assert.Equal(67, csv.LineNumber);
+		Assert.False(await csv.NextResultAsync());
+		Assert.Equal(-1, csv.LineNumber);
+	}
+
+	[Fact]
+	public void RecordLineNumberOnError()
+	{
+		using var csv = CsvDataReader.Create(new StringReader("A,B\n\"a\nb\",1\n\"bad\"x,2"));
+		Assert.True(csv.Read());
+		Assert.Throws<CsvInvalidCharacterException>(() => csv.Read());
+		Assert.Equal(4, csv.LineNumber);
+	}
+
+	[Theory]
 	[InlineData("ABC,DEF\n1,2\n3,4\n5,6\n7,8\n9,10\n11,12\n13,14\n15,16\n17,18\n19,20\n")]
 	[InlineData("ABC,DEF\n\"1\",2\n3,4\n5,6\n7,8\n9,\"10\"\n11,12\n13,14\n15,16\n17,\"18\"\n19,20\n")]
 	public void Simple1(string data)
@@ -1200,6 +1304,7 @@ public class CsvDataReaderTests
 		Assert.Equal("3", csv.GetString(2));
 		Assert.False(csv.Read());
 		Assert.False(csv.NextResult());
+		Assert.Equal(-1, csv.LineNumber);
 		Assert.Equivalent(((string, int)[])[("A", 0), ("1", 1), ("B", 0), ("2", 1), ("3", 2)], schema.Columns);
 	}
 

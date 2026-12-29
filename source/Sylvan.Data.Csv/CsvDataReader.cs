@@ -140,6 +140,8 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 	int fieldCount; // fields in the header (or firstRow)
 	int curFieldCount; // fields in current row
 	int rowNumber;
+	int lineNumber;
+	int nextLineNumber = 1;
 	byte[]? scratch;
 	FieldInfo[] fieldInfos;
 	CsvColumn[] columns;
@@ -445,6 +447,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 		{
 			this.curFieldCount = 0;
 			this.idx = recordStart;
+			this.nextLineNumber = this.lineNumber;
 			this.state = State.End;
 			this.rowNumber = -1;
 			return false;
@@ -757,6 +760,8 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 	{
 		char c;
 		var idx = this.idx;
+		// Incomplete fields are parsed again after a refill, so only commit completed fields.
+		var nextLine = this.nextLineNumber;
 		var buffer = this.buffer;
 
 		// this will remain -1 if it is unquoted. 
@@ -794,6 +799,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 							{
 								return ReadResult.Incomplete;
 							}
+							nextLine++;
 						}
 						escapeCount++;
 						continue;
@@ -890,10 +896,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 								{
 									return ReadResult.Incomplete;
 								}
-								else
-								{
-									// continue on. We are inside a quoted string, so the newline is part of the value.
-								}
+								nextLine++;
 							}
 						}
 					} // we exit this loop when we reach the closing quote.
@@ -1013,6 +1016,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 			fi.escapeCount = escapeCount;
 			fi.endIdx = (complete ? fieldEnd : idx) - recordStart;
 			this.idx = idx;
+			this.nextLineNumber = nextLine;
 
 			if (complete)
 				return last ? ReadResult.False : ReadResult.True;
@@ -1021,6 +1025,34 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 		}
 
 		return ReadResult.Incomplete;
+	}
+
+	void StartRecord()
+	{
+		this.curFieldCount = 0;
+		this.recordStart = this.idx;
+		this.lineNumber = this.nextLineNumber++;
+	}
+
+	void SkipEmptyLine(int i)
+	{
+		// The multi-result reader skips CR and LF separately.
+		if (buffer[i] != '\n' || i == 0 || buffer[i - 1] != '\r')
+		{
+			nextLineNumber++;
+		}
+		idx = i + 1;
+	}
+
+	void CheckSplitLineEnd(bool afterCR)
+	{
+		// The multi-result skip loop may stop between the two halves of CRLF.
+		// If the reader returns the LF as an empty record it is still on the same line.
+		if (afterCR && buffer[idx] == '\n')
+		{
+			lineNumber--;
+			nextLineNumber--;
+		}
 	}
 
 	ReadResult ReadComment(char[] buffer, ref int idx)
@@ -1054,14 +1086,14 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 						this.commentHandler.HandleComment(this, str);
 					}
 					idx = i;
-					this.recordStart = idx;
+					StartRecord();
 					return ReadResult.True;
 				}
 			}
 			if (atEndOfText)
 			{
 				idx = i;
-				this.recordStart = idx;
+				StartRecord();
 				return ReadResult.True;
 			}
 			return ReadResult.Incomplete;
@@ -1131,6 +1163,21 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 
 	/// <summary> Gets the current 1-based row number of the data reader.</summary>
 	public int RowNumber => rowNumber;
+
+	/// <summary>
+	/// Gets the 1-based line in the input where the current record starts.
+	/// Counts headers, comments and line breaks recognized by the CSV parser,
+	/// including those in fields. Continues across result sets.
+	/// Returns 0 before the first read and -1 after the end of a result set.
+	/// </summary>
+	public int LineNumber => state switch
+	{
+		State.None => 0,
+		// Headerless readers also initialize after an unsuccessful NextResult.
+		State.Initialized => !hasRows && rowNumber < 0 ? -1 : 0,
+		State.Open or State.Error => lineNumber,
+		_ => -1,
+	};
 
 	/// <inheritdoc/>
 	public override bool IsClosed => state == State.Closed;
