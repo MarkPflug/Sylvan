@@ -368,6 +368,32 @@ public class CsvDataWriterTests
 		Assert.Equal("Name;Value\nA;12,34\n", str);
 	}
 
+	[Theory]
+	[InlineData(1.2345678901234567)]
+	[InlineData(123456789.123456789)]
+	[InlineData(10000000000000000)]
+	[InlineData(double.MaxValue)]
+	[InlineData(double.MinValue)]
+	public void CultureLargeDoubleRoundTrip(double value)
+	{
+		// a double whose text needs more than 16 characters used to overflow
+		// the stack buffer and throw when a non-invariant culture was used.
+		var sw = new StringWriter();
+		var csv = CsvDataWriter.Create(sw, new CsvDataWriterOptions { NewLine = "\n", Culture = ItalianCulture });
+
+		var dr = new[]
+		{
+			new { Value = value },
+		};
+
+		csv.Write(dr.AsDataReader());
+		var str = sw.ToString();
+
+		var reader = CsvDataReader.Create(new StringReader(str), new CsvDataReaderOptions { Culture = ItalianCulture });
+		Assert.True(reader.Read());
+		Assert.Equal(value, reader.GetDouble(0));
+	}
+
 	[Fact]
 	public void Comment1()
 	{

@@ -450,17 +450,22 @@ partial class CsvDataWriter
 #if SPAN
 
 			Span<char> str = stackalloc char[14];
-			if (!value.TryFormat(str, out int len, default, culture))
+			if (value.TryFormat(str, out int len, default, culture))
 			{
-				throw new FormatException(); // this shouldn't happen
+				str = str[..len];
+				return writer.csvWriter.Write(context, str, buffer, offset);
 			}
-
-			str = str[..len];
+			else
+			{
+				// the stack buffer wasn't large enough, so allocate via ToString
+				var roStr = value.ToString(culture).AsSpan();
+				return writer.csvWriter.Write(context, roStr, buffer, offset);
+			}
 
 #else
 			var str = value.ToString(culture);
-#endif
 			return writer.csvWriter.Write(context, str, buffer, offset);
+#endif
 		}
 	}
 
@@ -480,17 +485,22 @@ partial class CsvDataWriter
 #if SPAN
 
 			Span<char> str = stackalloc char[16];
-			if (!value.TryFormat(str, out int len, default, culture))
+			if (value.TryFormat(str, out int len, default, culture))
 			{
-				throw new FormatException(); // this shouldn't happen
+				str = str[..len];
+				return writer.csvWriter.Write(context, str, buffer, offset);
 			}
-
-			str = str[..len];
+			else
+			{
+				// the stack buffer wasn't large enough, so allocate via ToString
+				var roStr = value.ToString(culture).AsSpan();
+				return writer.csvWriter.Write(context, roStr, buffer, offset);
+			}
 
 #else
 			var str = value.ToString(culture);
-#endif
 			return writer.csvWriter.Write(context, str, buffer, offset);
+#endif
 		}
 	}
 
