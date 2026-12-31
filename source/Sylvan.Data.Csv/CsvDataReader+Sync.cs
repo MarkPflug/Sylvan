@@ -75,7 +75,7 @@ partial class CsvDataReader
 					if (ShouldSkip(buffer, idx, i - idx))
 					{
 						skip = true;
-						idx = i + 1;
+						SkipEmptyLine(i);
 					}
 					break;
 				}
@@ -145,16 +145,17 @@ partial class CsvDataReader
 
 	bool NextRecord()
 	{
-		this.curFieldCount = 0;
-		this.recordStart = this.idx;
+		StartRecord();
 	start:
 		if (this.idx >= bufferEnd)
 		{
+			var afterCR = idx > 0 && buffer[idx - 1] == '\r';
 			FillBuffer();
 			if (idx == bufferEnd)
 			{
 				return false;
 			}
+			CheckSplitLineEnd(afterCR);
 		}
 
 		var result = ReadComment(buffer, ref this.idx);
