@@ -575,16 +575,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 							delimiterMask = Bmi1.ResetLowestSetBit(delimiterMask);
 						}
 
-						// then process the line ending
-						{
-							var endIdx = pos + lineEndIdx;
-							ref var field = ref SetFieldEnd(ref fieldIdx, endIdx);
-							// might need to also remove a preceding '\r'
-							if (newLineMode != NewLineMode.MacOS && p[endIdx - 1] == '\r')
-							{
-								field.endIdx--;
-							}
-						}
+						SetRecordEnd(ref fieldIdx, pos + lineEndIdx);
 						this.curFieldCount = fieldIdx;
 						return true;
 					}
@@ -686,16 +677,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 							delimiterMask = Bmi1.ResetLowestSetBit(delimiterMask);
 						}
 
-						// then process the line ending
-						{
-							var endIdx = pos + lineEndIdx;
-							ref var field = ref SetFieldEnd(ref fieldIdx, endIdx);
-							// might need to also remove a preceding '\r'
-							if (newLineMode != NewLineMode.MacOS && p[endIdx - 1] == '\r')
-							{
-								field.endIdx--;
-							}
-						}
+						SetRecordEnd(ref fieldIdx, pos + lineEndIdx);
 						this.curFieldCount = fieldIdx;
 						return true;
 					}
@@ -715,6 +697,24 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 
 			this.curFieldCount = fieldIdx;
 			return false;
+		}
+	}
+
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]
+	void SetRecordEnd(ref int fieldIdx, int endIdx)
+	{
+		ref var field = ref SetFieldEnd(ref fieldIdx, endIdx);
+		if (newLineMode == NewLineMode.MacOS)
+		{
+			// A CR inside a quoted field can select CR mode even for CRLF records.
+			if (idx < bufferEnd && buffer[idx] == '\n')
+			{
+				idx++;
+			}
+		}
+		else if (endIdx > recordStart && buffer[endIdx - 1] == '\r')
+		{
+			field.endIdx--;
 		}
 	}
 
