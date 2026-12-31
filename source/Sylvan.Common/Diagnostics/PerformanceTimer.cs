@@ -76,7 +76,7 @@ public sealed class PerformanceTimer
 	/// <summary>
 	/// Gets the total elapsed time the timer was active.
 	/// </summary>
-	public TimeSpan TotalElasped
+	public TimeSpan TotalElapsed
 	{
 		get
 		{
@@ -120,7 +120,7 @@ public sealed class PerformanceTimer
 		get
 		{
 			var oh = Overhead * Count;
-			var frac = oh / (oh + TotalElasped.TotalSeconds);
+			var frac = oh / (oh + TotalElapsed.TotalSeconds);
 			return frac;
 		}
 	}
@@ -142,7 +142,7 @@ public sealed class PerformanceTimer
 	/// <inheritdoc/>
 	public override string ToString()
 	{
-		return $"Timer: {Name}, Count: {Count}, TotalElapsed: {TotalElasped}, AvgElapsed: {AverageElapsed} AvgFreq: {AverageFrequency}";
+		return $"Timer: {Name}, Count: {Count}, TotalElapsed: {TotalElapsed}, AvgElapsed: {AverageElapsed} AvgFreq: {AverageFrequency}";
 	}
 
 	/// <summary>
