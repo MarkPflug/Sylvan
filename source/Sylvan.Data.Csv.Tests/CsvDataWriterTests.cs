@@ -738,6 +738,31 @@ public class CsvDataWriterTests
 
 #if NET6_0_OR_GREATER
 
+	enum Status { Ready = 0, Pending = 0, Sent = 2 }
+
+	[Fact]
+	public void WriteEnumWithAliases()
+	{
+		var data = new[]
+		{
+			new { State = Status.Pending },
+			new { State = (Status)1 },
+			new { State = Status.Sent },
+		};
+
+		Assert.Equal($"State\n{Status.Pending}\n1\nSent\n", GetCsv(data));
+	}
+
+	enum EmptyEnum { }
+
+	[Fact]
+	public void WriteEnumWithoutNamedValues()
+	{
+		var data = new[] { new { Value = (EmptyEnum)42 } };
+
+		Assert.Equal("Value\n42\n", GetCsv(data));
+	}
+
 	[Fact]
 	public void WriteDateOnly()
 	{

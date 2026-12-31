@@ -1,8 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Data.Common;
 using System.Globalization;
-using System.Linq;
 using System.Linq.Expressions;
 
 namespace Sylvan.Data.Csv;
@@ -1001,17 +999,13 @@ sealed class DateTimeIsoFieldWriter : FieldWriter<DateTime>
 
 		private EnumFastFieldWriter()
 		{
-			var values = Enum.GetValues(typeof(T));
-			var map = new Dictionary<int, string>();
+			// GetValues returns the non-negative candidates in order, including aliases.
+			var values = (T[])Enum.GetValues(typeof(T));
+			var length = values.Length == 0 ? 0 : Convert.ToInt32(values[^1]) + 1;
+			this.values = new string[length];
 			foreach (var value in values)
 			{
-				var v = Convert.ToInt32(value);
-				map.Add(v, value!.ToString()!);
-			}
-			this.values = new string[map.Keys.Max() + 1];
-			foreach (var kvp in map)
-			{
-				this.values[kvp.Key] = kvp.Value;
+				this.values[Convert.ToInt32(value)] = value.ToString();
 			}
 
 			var thisParam = Expression.Parameter(typeof(EnumFastFieldWriter<T>), "this");
