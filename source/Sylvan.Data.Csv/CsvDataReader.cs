@@ -173,7 +173,7 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 	char minSafeQuote;
 	NewLineMode newLineMode;
 	readonly bool ownsReader;
-	readonly CultureInfo culture;
+	internal readonly CultureInfo culture;
 	readonly string? dateTimeFormat;
 	readonly string? trueString, falseString;
 	readonly BinaryEncoding binaryEncoding;
