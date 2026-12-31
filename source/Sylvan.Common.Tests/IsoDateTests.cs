@@ -69,7 +69,7 @@ public class Iso8601DateTests
 		Assert.Equal(success, result);
 		if (success)
 		{
-			var expected = DateTimeOffset.Parse(str);
+			var expected = DateTimeOffset.Parse(str, CultureInfo.InvariantCulture);
 			Assert.Equal(expected, value);
 		}
 	}
@@ -86,7 +86,7 @@ public class Iso8601DateTests
 		Assert.Equal(success, result);
 		if (success)
 		{
-			var expected = DateOnly.FromDateTime(DateTime.Parse(str));
+			var expected = DateOnly.FromDateTime(DateTime.Parse(str, CultureInfo.InvariantCulture));
 			Assert.Equal(expected, value);
 		}
 	}
