@@ -12,7 +12,7 @@ public class NamedTimerTests
 	public void Test1()
 	{
 		Assert.True(MyTimer.Count == 0);
-		Assert.True(MyTimer.TotalElasped == TimeSpan.Zero);
+		Assert.True(MyTimer.TotalElapsed == TimeSpan.Zero);
 
 		using (MyTimer.Start())
 		{
@@ -20,7 +20,7 @@ public class NamedTimerTests
 			Assert.True(MyTimer.Count == 0);
 		}
 
-		Assert.True(MyTimer.TotalElasped > TimeSpan.FromMilliseconds(100));
+		Assert.True(MyTimer.TotalElapsed > TimeSpan.FromMilliseconds(100));
 		Assert.True(MyTimer.Count == 1);
 	}
 }
