@@ -119,6 +119,44 @@ public class CsvDataReaderTests
 	}
 
 	[Theory]
+	[InlineData("a,b\n1,2", ',')]
+	[InlineData("a\tb\n1\t2", '\t')]
+	[InlineData("a;b\n1;2", ';')]
+	[InlineData("a|b\n1|2", '|')]
+	public void DelimiterAutoDetect(string data, char expected)
+	{
+		using var csv = CsvDataReader.Create(new StringReader(data));
+		Assert.Equal(expected, csv.Delimiter);
+	}
+
+	[Theory]
+	[InlineData("a,b\n1,2", ',')]
+	[InlineData("a\tb\n1\t2", '\t')]
+	[InlineData("a;b\n1;2", ';')]
+	[InlineData("a|b\n1|2", '|')]
+	public async Task DelimiterAutoDetectAsync(string data, char expected)
+	{
+		using var csv = await CsvDataReader.CreateAsync(new StringReader(data));
+		Assert.Equal(expected, csv.Delimiter);
+	}
+
+	[Fact]
+	public void DelimiterExplicit()
+	{
+		var options = new CsvDataReaderOptions { Delimiter = ':' };
+		using var csv = CsvDataReader.Create(new StringReader("a:b\n1:2"), options);
+		Assert.Equal(':', csv.Delimiter);
+	}
+
+	[Fact]
+	public void DelimiterEmptyInput()
+	{
+		var options = new CsvDataReaderOptions { HasHeaders = false };
+		using var csv = CsvDataReader.Create(new StringReader(""), options);
+		Assert.Equal(',', csv.Delimiter);
+	}
+
+	[Theory]
 	[InlineData("ABC,DEF\n1,2\n3,4\n5,6\n7,8\n9,10\n11,12\n13,14\n15,16\n17,18\n19,20\n")]
 	[InlineData("ABC,DEF\n\"1\",2\n3,4\n5,6\n7,8\n9,\"10\"\n11,12\n13,14\n15,16\n17,\"18\"\n19,20\n")]
 	public void Simple1(string data)
