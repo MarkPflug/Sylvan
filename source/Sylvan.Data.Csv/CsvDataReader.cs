@@ -1165,6 +1165,11 @@ public sealed partial class CsvDataReader : DbDataReader, IDbColumnSchemaGenerat
 	public int RowNumber => rowNumber;
 
 	/// <summary>
+	/// Gets the delimiter character used to separate fields.
+	/// </summary>
+	public char Delimiter => this.delimiter;
+
+	/// <summary>
 	/// Gets the 1-based line in the input where the current record starts.
 	/// Counts headers, comments and line breaks recognized by the CSV parser,
 	/// including those in fields. Continues across result sets.
